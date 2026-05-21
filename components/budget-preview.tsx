@@ -146,7 +146,7 @@ export function BudgetPreview({ budget, onClose, onNewBudget, logo, themeColor }
                 <div className="flex justify-between items-start">
                   <div className="flex items-start gap-4">
                     <div className="w-16 h-16 bg-white rounded-xl flex items-center justify-center overflow-hidden shadow-inner flex-shrink-0">
-                      {logo ? <img src={logo} className="max-w-full max-h-full object-contain p-1" /> : <Zap className={`${accentTextColor} w-8 h-8`} />}
+                      {logo ? <img src={logo} className="max-w-full rounded-xl max-h-full object-contain p-1" /> : <Zap className={`${accentTextColor} w-8 h-8`} />}
                     </div>
                     <div>
                       <h1 className="text-3xl font-bold tracking-tight leading-none mb-1 uppercase">ORÇAMENTO</h1>

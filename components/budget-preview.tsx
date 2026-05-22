@@ -32,6 +32,12 @@ export function BudgetPreview({ budget, onClose, onNewBudget, logo, themeColor }
 
   const accentTextColor = getTextColor(themeColor)
 
+  // Função para identificar se é CPF ou CNPJ dinamicamente
+  const renderDocumentLabel = (doc: string) => {
+    const cleanDoc = doc.replace(/\D/g, "") // Remove pontos, traços e barras
+    return cleanDoc.length <= 11 ? `CPF: ${doc}` : `CNPJ: ${doc}`
+  }
+
   const handleDownload = async (type: "pdf" | "image") => {
     setIsGenerating(true)
     setGenerationType(type)
@@ -152,7 +158,12 @@ export function BudgetPreview({ budget, onClose, onNewBudget, logo, themeColor }
                       <h1 className="text-3xl font-bold tracking-tight leading-none mb-1 uppercase">ORÇAMENTO</h1>
                       <div className="opacity-90 font-medium text-lg leading-snug">
                         {budget.companyName && <div className="uppercase">{budget.companyName}</div>}
-                        {budget.companyCNPJ && <div className="text-sm opacity-80 mt-1">CNPJ/CPF: {budget.companyCNPJ}</div>}
+                        {/* Modificado aqui para exibir dinamicamente apenas o tipo correto */}
+                        {budget.companyCNPJ && (
+                          <div className="text-sm opacity-80 mt-1">
+                            {renderDocumentLabel(budget.companyCNPJ)}
+                          </div>
+                        )}
                       </div>
                       <div className="mt-2 text-xs opacity-75 font-bold tracking-wider">
                         #{budget.id} | {new Date(budget.date).toLocaleDateString("pt-BR")}

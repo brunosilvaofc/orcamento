@@ -15,10 +15,6 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  // 🔥 ADICIONE ESTAS LINHAS AQUI PARA SILENCIAR O ERRO:
-  experimental: {
-    turbopack: {},
-  },
 };
 
 export default withPWA(nextConfig);

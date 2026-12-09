@@ -102,12 +102,12 @@ export function LogoUpload({ logo, onLogoChange }: LogoUploadProps) {
               flex flex-col items-center justify-center gap-3 p-6 rounded-lg cursor-pointer
               transition-colors duration-200
               ${isDragging 
-                ? "bg-primary/10 border-2 border-primary border-dashed" 
+                ? "bg-primary/10 border-2 border-[#FFB800] border-dashed" 
                 : "hover:bg-muted/50"
               }
             `}
           >
-            <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-full bg-[#FFB800]/10 flex items-center justify-center">
               <Upload className="w-6 h-6 text-primary" />
             </div>
             <div className="text-center">

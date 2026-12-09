@@ -355,7 +355,7 @@ export function BudgetPreview({
                             breakInside: "avoid",
                           }}
                         >
-                          <span className="font-semibold text-slate-700 uppercase tracking-tight break-words pr-2">
+                          <span className="font-semibold text-slate-700 tracking-tight break-words pr-2">
                             {s.name}
                           </span>
 

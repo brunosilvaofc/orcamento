@@ -82,8 +82,8 @@ function ColorPicker({
     },
     {
       name: "Amarelo",
-      value: "from-[#FFB800] to-[#FFD54F]",
-      bg: "bg-[#FFB800]",
+      value: "from-primary to-[#FFD54F]",
+      bg: "bg-primary",
     },
   ];
 

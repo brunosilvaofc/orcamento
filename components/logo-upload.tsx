@@ -3,7 +3,7 @@
 import { useState, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { ImageIcon, X, Upload } from "lucide-react"
+import { X, Upload } from "lucide-react"
 
 interface LogoUploadProps {
   logo: string | null
@@ -13,10 +13,21 @@ interface LogoUploadProps {
 export function LogoUpload({ logo, onLogoChange }: LogoUploadProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [error, setError] = useState("")
 
   const handleFileSelect = (file: File) => {
-    if (file && file.type.startsWith("image/")) {
+    setError("")
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setError("Use uma imagem PNG, JPG ou WebP.")
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("A logo deve ter no máximo 2 MB.")
+      return
+    }
+    if (file) {
       const reader = new FileReader()
+      reader.onerror = () => setError("Não foi possível ler a imagem. Tente novamente.")
       reader.onload = (e) => {
         onLogoChange(e.target?.result as string)
       }
@@ -62,12 +73,13 @@ export function LogoUpload({ logo, onLogoChange }: LogoUploadProps) {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/png,image/jpeg,image/webp"
           onChange={handleInputChange}
           className="hidden"
           id="logo-upload"
         />
 
+        {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
         {logo ? (
           <div className="flex items-center gap-4">
             <div className="relative w-20 h-20 rounded-lg overflow-hidden border bg-white flex items-center justify-center">
@@ -87,6 +99,7 @@ export function LogoUpload({ logo, onLogoChange }: LogoUploadProps) {
               variant="ghost"
               size="icon"
               onClick={removeLogo}
+              aria-label="Remover logo"
               className="text-destructive hover:text-destructive hover:bg-destructive/10"
             >
               <X className="w-5 h-5" />
@@ -118,7 +131,7 @@ export function LogoUpload({ logo, onLogoChange }: LogoUploadProps) {
                 Arraste uma imagem ou clique para selecionar
               </p>
               <p className="text-xs text-muted-foreground">
-                PNG, JPG ou SVG (recomendado: 200x200px)
+                PNG, JPG ou WebP, até 2 MB (recomendado: 200x200px)
               </p>
             </div>
           </div>

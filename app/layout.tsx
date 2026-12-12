@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
-import { Analytics } from '@vercel/analytics/next'
 import { ToastContainer } from 'react-toastify'
 import { ServiceWorkerRegistration } from '@/components/service-worker-registration'
 import 'react-toastify/dist/ReactToastify.css'
@@ -76,7 +75,6 @@ export default function RootLayout({
           theme="colored"
         />
 
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )

@@ -5,7 +5,7 @@ import { safeNextPath } from "@/lib/auth/redirect";
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const isProtected = pathname === "/" || pathname === "/historico" || pathname.startsWith("/historico/") || pathname === "/redefinir-senha";
+  const isProtected = pathname === "/" || pathname === "/historico" || pathname.startsWith("/historico/") || pathname.startsWith("/conta/") || pathname === "/redefinir-senha";
   let response = NextResponse.next({ request });
   const privateHeaders = (result: NextResponse) => {
     result.headers.set("Cache-Control", "private, no-store, max-age=0, must-revalidate");
@@ -53,5 +53,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/historico/:path*", "/login", "/cadastro", "/recuperar-senha", "/redefinir-senha", "/auth/:path*", "/api/:path*"],
+  matcher: ["/", "/historico/:path*", "/conta/:path*", "/login", "/cadastro", "/recuperar-senha", "/redefinir-senha", "/auth/:path*", "/api/:path*"],
 };

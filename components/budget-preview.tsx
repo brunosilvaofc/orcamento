@@ -1,11 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, type Budget } from "@/lib/budget-types";
-import { Zap, ImageIcon, FileDown, Loader2 } from "lucide-react";
+import { Zap, ImageIcon, FileDown, Loader2, QrCode } from "lucide-react";
 import * as htmlToImage from "html-to-image";
 import jsPDF from "jspdf";
+import QRCode from "qrcode";
+import { toast } from "react-toastify";
+import { buildPixPayload } from "@/lib/pix";
 
 interface BudgetPreviewProps {
   budget: Budget & {
@@ -28,10 +31,23 @@ export function BudgetPreview({
 }: BudgetPreviewProps) {
   const printRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [pixQrCode, setPixQrCode] = useState<string | null>(null);
+  const [pixQrError, setPixQrError] = useState(false);
 
   const [generationType, setGenerationType] = useState<"pdf" | "image" | null>(
     null,
   );
+
+  useEffect(() => {
+    let active = true;
+    if (!budget.pixPayment) { setPixQrCode(null); return; }
+    setPixQrCode(null);
+    setPixQrError(false);
+    QRCode.toDataURL(buildPixPayload(budget.pixPayment), { errorCorrectionLevel: "M", margin: 2, width: 320 })
+      .then((dataUrl) => { if (active) setPixQrCode(dataUrl); })
+      .catch(() => { if (active) { setPixQrError(true); toast.error("Não foi possível gerar o QR Code Pix. Confira os dados da chave."); } });
+    return () => { active = false; };
+  }, [budget.pixPayment]);
 
   // Identificação do tema amarelo
   const isYellow =
@@ -122,15 +138,18 @@ export function BudgetPreview({
         }
 
         pdf.save(`orcamento-${budget.id}.pdf`);
+        toast.success("PDF do orçamento gerado.");
       } else {
         const link = document.createElement("a");
 
         link.download = `orcamento-${budget.id}.png`;
         link.href = dataUrl;
         link.click();
+        toast.success("Imagem do orçamento gerada.");
       }
     } catch (error) {
       console.error(error);
+      toast.error(type === "pdf" ? "Não foi possível gerar o PDF. Tente novamente." : "Não foi possível gerar a imagem. Tente novamente.");
     } finally {
       element.style.height = originalHeight;
 
@@ -150,7 +169,7 @@ export function BudgetPreview({
         <div className="flex gap-2">
           <Button
             onClick={() => handleDownload("pdf")}
-            disabled={isGenerating}
+            disabled={isGenerating || Boolean(budget.pixPayment && !pixQrCode)}
             size="sm"
           >
             {isGenerating && generationType === "pdf" ? (
@@ -165,7 +184,7 @@ export function BudgetPreview({
           <Button
             onClick={() => handleDownload("image")}
             variant="secondary"
-            disabled={isGenerating}
+            disabled={isGenerating || Boolean(budget.pixPayment && !pixQrCode)}
             size="sm"
           >
             {isGenerating && generationType === "image" ? (
@@ -478,6 +497,18 @@ export function BudgetPreview({
                     </p>
                   </div>
                 </div>
+
+                {budget.pixPayment && (
+                  <div className="mt-5 flex items-center justify-between gap-5 rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="min-w-0">
+                      <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-800"><QrCode className="h-4 w-4" /> Pagamento via Pix</h3>
+                      <p className="mt-2 text-xs leading-5 text-slate-600">QR Code estático, sem valor definido. Confira o nome do recebedor antes de pagar.</p>
+                      <p className="mt-2 break-all text-xs font-semibold text-slate-700">Chave Pix: {budget.pixPayment.key}</p>
+                      <p className="mt-1 text-xs text-slate-500">Recebedor: {budget.pixPayment.merchantName} · {budget.pixPayment.merchantCity}</p>
+                    </div>
+                    {pixQrCode ? <img src={pixQrCode} alt="QR Code Pix estático, sem valor definido" className="h-28 w-28 shrink-0" /> : <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-center text-[10px] text-slate-500">{pixQrError ? "QR indisponível" : "Gerando QR Code…"}</div>}
+                  </div>
+                )}
 
                 {/* IDENTIDADE VISUAL */}
                 <div

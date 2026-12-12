@@ -61,13 +61,13 @@ create policy "budgets_insert_own" on public.budgets
   for insert to authenticated
   with check ((select auth.uid()) = user_id);
 
--- Histórico imutável: a aplicação pode inserir e ler, mas não alterar ou excluir.
--- Mesmo uma chamada direta à API pública do Supabase segue estas permissões/RLS.
+-- Os snapshots não podem ser alterados. A migração 003 concede ao titular a
+-- exclusão do próprio registro para atender a pedidos de eliminação.
 revoke all on table public.budgets from public, anon, authenticated;
 grant select on table public.budgets to authenticated;
 grant insert (user_id, budget, logo, theme_color) on table public.budgets to authenticated;
 
 comment on table public.budgets is
-  'Snapshots privados e imutáveis de orçamentos; cada usuário acessa somente seus registros.';
+  'Snapshots privados e não editáveis de orçamentos; cada usuário acessa e pode excluir somente seus registros.';
 
 commit;

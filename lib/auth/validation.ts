@@ -7,6 +7,7 @@ export const signupSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   confirmation: z.string(),
+  privacyAcknowledged: z.boolean().refine((value) => value, "Leia e confirme o Aviso de Privacidade para continuar."),
 }).refine((data) => data.password === data.confirmation, {
   path: ["confirmation"],
   message: "As senhas não coincidem.",

@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AccountMenu } from "@/components/account-menu";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,9 +27,11 @@ import {
   Mail,
   MapPin,
   SlidersHorizontal,
-  History,
   Loader2,
+  QrCode,
+  ChevronDown,
 } from "lucide-react";
+import { toast } from "react-toastify";
 
 import {
   Select,
@@ -56,7 +57,15 @@ import {
   type BudgetMaterial,
   type Client,
 } from "@/lib/budget-types";
-import { DEFAULT_USER_SETTINGS, type UserSettings } from "@/lib/user-settings-schema";
+import {
+  DEFAULT_USER_SETTINGS,
+  type UserSettings,
+} from "@/lib/user-settings-schema";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 function ColorPicker({
   color,
@@ -128,10 +137,18 @@ const BudgetPreview = dynamic(
 
 type View = "main" | "services" | "materials" | "preview";
 
-export function BudgetBuilder({ email, userId }: { email: string; userId: string }) {
+export function BudgetBuilder({
+  email,
+  userId,
+}: {
+  email: string;
+  userId: string;
+}) {
   const [isSaving, setIsSaving] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
-  const [settingsStatus, setSettingsStatus] = useState<"loading" | "saved" | "saving" | "error">("loading");
+  const [settingsStatus, setSettingsStatus] = useState<
+    "loading" | "saved" | "saving" | "error"
+  >("loading");
   const [saveError, setSaveError] = useState("");
   const savingRef = useRef(false);
   const settingsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -139,7 +156,9 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
   const persistedSettingsRef = useRef<string | null>(null);
   const persistedSettingsValueRef = useRef<UserSettings>(DEFAULT_USER_SETTINGS);
   const latestSettingsRef = useRef<UserSettings>(DEFAULT_USER_SETTINGS);
-  const pendingSnapshot = useRef<{ signature: string; budget: Budget } | null>(null);
+  const pendingSnapshot = useRef<{ signature: string; budget: Budget } | null>(
+    null,
+  );
   const [view, setView] = useState<View>("main");
   const [services, setServices] = useState<BudgetService[]>([]);
   const [materials, setMaterials] = useState<BudgetMaterial[]>([]);
@@ -154,6 +173,13 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
   const [companyDocType, setCompanyDocType] = useState<"cnpj" | "cpf">("cnpj");
   const [companyCNPJ, setCompanyCNPJ] = useState("");
   const [description, setDescription] = useState("");
+  const [pixKeyType, setPixKeyType] =
+    useState<UserSettings["pixKeyType"]>("cpf");
+  const [pixKey, setPixKey] = useState("");
+  const [pixMerchantName, setPixMerchantName] = useState("");
+  const [pixMerchantCity, setPixMerchantCity] = useState("");
+  const [pixOpen, setPixOpen] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
 
   // Estados do Cliente Dinâmico
   const [clientName, setClientName] = useState("");
@@ -170,6 +196,10 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
     companyDocument: companyCNPJ,
     logo,
     themeColor: themeColor as UserSettings["themeColor"],
+    pixKeyType,
+    pixKey,
+    pixMerchantName,
+    pixMerchantCity,
   };
   const currentSettingsSignature = JSON.stringify(currentSettings);
   latestSettingsRef.current = currentSettings;
@@ -187,13 +217,20 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
           window.location.replace("/login");
           return;
         }
-        if (!response.ok) throw new Error("Não foi possível carregar os dados salvos da empresa.");
-        const settings = await response.json() as UserSettings;
+        if (!response.ok)
+          throw new Error(
+            "Não foi possível carregar os dados salvos da empresa.",
+          );
+        const settings = (await response.json()) as UserSettings;
         setCompanyName(settings.companyName);
         setCompanyDocType(settings.companyDocType);
         setCompanyCNPJ(settings.companyDocument);
         setLogo(settings.logo);
         setThemeColor(settings.themeColor);
+        setPixKeyType(settings.pixKeyType);
+        setPixKey(settings.pixKey);
+        setPixMerchantName(settings.pixMerchantName);
+        setPixMerchantCity(settings.pixMerchantCity);
         latestSettingsRef.current = settings;
         persistedSettingsValueRef.current = settings;
         persistedSettingsRef.current = JSON.stringify(settings);
@@ -212,42 +249,56 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
     return () => controller.abort();
   }, [userId]);
 
-  const persistSettings = useCallback((settings: UserSettings) => {
-    const signature = JSON.stringify(settings);
-    const task = settingsQueueRef.current.catch(() => undefined).then(async () => {
-      if (signature === persistedSettingsRef.current) return;
-      setSettingsStatus("saving");
-      const patch: Partial<UserSettings> = {};
-      for (const key of Object.keys(settings) as (keyof UserSettings)[]) {
-        if (settings[key] !== persistedSettingsValueRef.current[key]) {
-          Object.assign(patch, { [key]: settings[key] });
-        }
-      }
-      const response = await fetch("/api/settings", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Expected-User-Id": userId,
-        },
-        body: JSON.stringify(patch),
+  const persistSettings = useCallback(
+    (settings: UserSettings) => {
+      const signature = JSON.stringify(settings);
+      const task = settingsQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          if (signature === persistedSettingsRef.current) return;
+          setSettingsStatus("saving");
+          const patch: Partial<UserSettings> = {};
+          for (const key of Object.keys(settings) as (keyof UserSettings)[]) {
+            if (settings[key] !== persistedSettingsValueRef.current[key]) {
+              Object.assign(patch, { [key]: settings[key] });
+            }
+          }
+          const response = await fetch("/api/settings", {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Expected-User-Id": userId,
+            },
+            body: JSON.stringify(patch),
+          });
+          if (response.status === 401) {
+            window.location.replace("/login");
+            throw new Error(
+              "Sua sessão mudou. Entre novamente para continuar.",
+            );
+          }
+          if (!response.ok)
+            throw new Error("Não foi possível salvar os dados da empresa.");
+          persistedSettingsValueRef.current = settings;
+          persistedSettingsRef.current = signature;
+          if (JSON.stringify(latestSettingsRef.current) === signature)
+            setSettingsStatus("saved");
+        });
+      settingsQueueRef.current = task;
+      return task.catch(() => {
+        if (JSON.stringify(latestSettingsRef.current) === signature)
+          setSettingsStatus("error");
       });
-      if (response.status === 401) {
-        window.location.replace("/login");
-        throw new Error("Sua sessão mudou. Entre novamente para continuar.");
-      }
-      if (!response.ok) throw new Error("Não foi possível salvar os dados da empresa.");
-      persistedSettingsValueRef.current = settings;
-      persistedSettingsRef.current = signature;
-      if (JSON.stringify(latestSettingsRef.current) === signature) setSettingsStatus("saved");
-    });
-    settingsQueueRef.current = task;
-    return task.catch(() => {
-      if (JSON.stringify(latestSettingsRef.current) === signature) setSettingsStatus("error");
-    });
-  }, [userId]);
+    },
+    [userId],
+  );
 
   useEffect(() => {
-    if (!settingsLoaded || currentSettingsSignature === persistedSettingsRef.current) return;
+    if (
+      !settingsLoaded ||
+      currentSettingsSignature === persistedSettingsRef.current
+    )
+      return;
     if (settingsTimerRef.current) clearTimeout(settingsTimerRef.current);
     settingsTimerRef.current = setTimeout(() => {
       void persistSettings(currentSettings);
@@ -255,7 +306,20 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
     return () => {
       if (settingsTimerRef.current) clearTimeout(settingsTimerRef.current);
     };
-  }, [settingsLoaded, currentSettingsSignature, companyName, companyDocType, companyCNPJ, logo, themeColor, persistSettings]);
+  }, [
+    settingsLoaded,
+    currentSettingsSignature,
+    companyName,
+    companyDocType,
+    companyCNPJ,
+    logo,
+    themeColor,
+    pixKeyType,
+    pixKey,
+    pixMerchantName,
+    pixMerchantCity,
+    persistSettings,
+  ]);
 
   const servicesTotal = services.reduce((sum, s) => sum + s.total, 0);
   const materialsTotal = materials.reduce((sum, m) => sum + m.total, 0);
@@ -295,7 +359,22 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
   };
 
   const handleGenerateBudget = async () => {
-    if (savingRef.current || !clientName.trim() || !clientPhone.trim() || !services.length) return;
+    if (
+      savingRef.current ||
+      !clientName.trim() ||
+      !clientPhone.trim() ||
+      !services.length
+    )
+      return;
+    const normalizedPixName = (
+      pixMerchantName.trim() || companyName.trim()
+    ).slice(0, 25);
+    if (pixKey.trim() && (!normalizedPixName || !pixMerchantCity.trim())) {
+      toast.error(
+        "Complete o nome do recebedor e a cidade no cadastro Pix, ou apague a chave para não incluir Pix neste orçamento.",
+      );
+      return;
+    }
     savingRef.current = true;
     setIsSaving(true);
     setSaveError("");
@@ -326,8 +405,24 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
       companyName,
       companyCNPJ,
       description,
+      ...(pixKey.trim()
+        ? {
+            pixPayment: {
+              keyType: pixKeyType,
+              key: pixKey.trim(),
+              merchantName: normalizedPixName,
+              merchantCity: pixMerchantCity.trim(),
+            },
+          }
+        : {}),
     };
-    const signature = JSON.stringify({ ...newBudget, id: undefined, date: undefined, logo, themeColor });
+    const signature = JSON.stringify({
+      ...newBudget,
+      id: undefined,
+      date: undefined,
+      logo,
+      themeColor,
+    });
     if (pendingSnapshot.current?.signature === signature) {
       newBudget = pendingSnapshot.current.budget;
     } else {
@@ -337,7 +432,10 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
     try {
       const response = await fetch("/api/budgets", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Expected-User-Id": userId },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Expected-User-Id": userId,
+        },
         body: JSON.stringify({ budget: newBudget, logo, themeColor }),
       });
       if (response.status === 401) {
@@ -345,11 +443,21 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
         return;
       }
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Não foi possível salvar o orçamento. Tente novamente.");
+      if (!response.ok)
+        throw new Error(
+          result.error ||
+            "Não foi possível salvar o orçamento. Tente novamente.",
+        );
       setBudget(newBudget);
       setView("preview");
+      toast.success("Orçamento criado e salvo no histórico.");
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Não foi possível salvar. Verifique sua conexão e tente novamente.");
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Não foi possível salvar. Verifique sua conexão e tente novamente.";
+      setSaveError(message);
+      toast.error(message);
     } finally {
       savingRef.current = false;
       setIsSaving(false);
@@ -407,7 +515,15 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
   }
 
   if (!settingsLoaded) {
-    return <main role="status" className="flex min-h-screen items-center justify-center gap-2 text-slate-600"><Loader2 className="h-5 w-5 animate-spin" /> Carregando os dados da empresa…</main>;
+    return (
+      <main
+        role="status"
+        className="flex min-h-screen items-center justify-center gap-2 text-slate-600"
+      >
+        <Loader2 className="h-5 w-5 animate-spin" /> Carregando os dados da
+        empresa…
+      </main>
+    );
   }
 
   return (
@@ -418,21 +534,24 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
             <Zap className="w-7 h-7 shrink-0" />
             <div className="min-w-0">
               <h1 className="font-bold">Novo orçamento</h1>
-              <p className="text-xs truncate max-w-[200px]" title={email}>{email}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" asChild><Link href="/historico"><History className="h-4 w-4" /> Histórico</Link></Button>
-            <SignOutButton />
-          </div>
+          <AccountMenu email={email} />
         </div>
       </header>
 
       <div className="max-w-2xl mx-auto p-4 -mt-8 space-y-4">
         <Card className="p-4 shadow-sm">
           <LogoUpload logo={logo} onLogoChange={setLogo} />
-          <p aria-live="polite" className={`mt-2 text-xs ${settingsStatus === "error" ? "text-red-700" : "text-slate-500"}`}>
-            {settingsStatus === "saving" ? "Salvando dados da empresa na sua conta…" : settingsStatus === "error" ? "Não foi possível sincronizar seus dados da empresa. Verifique a conexão e a configuração do banco." : "Logo, identificação e cor ficam salvas na sua conta automaticamente."}
+          <p
+            aria-live="polite"
+            className={`mt-2 text-xs ${settingsStatus === "error" ? "text-red-700" : "text-slate-500"}`}
+          >
+            {settingsStatus === "saving"
+              ? "Salvando os dados da sua conta…"
+              : settingsStatus === "error"
+                ? "Não foi possível sincronizar os dados da sua conta. Verifique a conexão e a configuração do banco."
+                : "Logo, identificação, Pix e cor ficam salvos na sua conta automaticamente."}
           </p>
         </Card>
 
@@ -489,13 +608,20 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
 
         {/* Identificação Dinâmica do Cliente */}
         <Card className="p-4 shadow-sm space-y-3">
-          <div className="flex justify-between items-center">
-            <h2 className="font-semibold flex items-center gap-2 text-slate-800">
-              <User className="w-4 h-4 text-primary" /> Dados do Cliente{" "}
-              <span className="font-medium text-[12px] text-destructive">
-                (Obrigatório)
-              </span>
-            </h2>
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="font-semibold flex items-center gap-2 text-slate-800">
+                <User className="w-4 h-4 text-primary" /> Dados do Cliente{" "}
+                <span className="font-medium text-[12px] text-destructive">
+                  (Obrigatório)
+                </span>
+              </h2>
+              <p className="max-w-md text-xs leading-5 text-slate-500">
+                Inclua apenas os dados necessários para este orçamento. Você é
+                responsável por informar seu cliente e ter uma base legal para
+                registrar os dados dele.
+              </p>
+            </div>
 
             {/* Modal para Dados Opcionais */}
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
@@ -618,18 +744,122 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
           </div>
         </Card>
 
+        {/* PIX */}
+        <Card className="p-0 shadow-sm">
+          <Collapsible open={pixOpen} onOpenChange={setPixOpen}>
+            <CollapsibleTrigger asChild>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-3 rounded-lg p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              >
+                <span className="flex items-center gap-2 font-semibold text-slate-800">
+                  <QrCode className="h-4 w-4 text-primary" /> Pix no orçamento
+                  (opcional)
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${pixOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-3 border-t px-4 pb-4 pt-3">
+              <p className="text-xs leading-5 text-slate-600">
+                A chave fica salva na sua conta. O QR Code estático será gerado
+                neste aparelho e incluído no PDF sem valor definido. O cliente
+                informa o valor ao pagar.
+              </p>
+              <div className="space-y-1.5">
+                <Label htmlFor="pix-key-type">Tipo da chave</Label>
+                <Select
+                  value={pixKeyType}
+                  onValueChange={(value: UserSettings["pixKeyType"]) =>
+                    setPixKeyType(value)
+                  }
+                >
+                  <SelectTrigger id="pix-key-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="cpf">CPF</SelectItem>
+                    <SelectItem value="cnpj">CNPJ</SelectItem>
+                    <SelectItem value="email">E-mail</SelectItem>
+                    <SelectItem value="phone">Telefone</SelectItem>
+                    <SelectItem value="random">Aleatória (EVP)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pix-key">Chave Pix</Label>
+                <Input
+                  id="pix-key"
+                  value={pixKey}
+                  maxLength={77}
+                  onChange={(event) => setPixKey(event.target.value)}
+                  placeholder={
+                    pixKeyType === "email"
+                      ? "voce@exemplo.com"
+                      : "Digite sua chave Pix"
+                  }
+                  autoComplete="off"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pix-merchant-name">Nome do recebedor</Label>
+                  <Input
+                    id="pix-merchant-name"
+                    value={pixMerchantName}
+                    maxLength={25}
+                    onChange={(event) => setPixMerchantName(event.target.value)}
+                    placeholder={companyName || "Nome como aparece no banco"}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pix-merchant-city">Cidade do recebedor</Label>
+                  <Input
+                    id="pix-merchant-city"
+                    value={pixMerchantCity}
+                    maxLength={15}
+                    onChange={(event) => setPixMerchantCity(event.target.value)}
+                    placeholder="Ex.: SAO PAULO"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-slate-500">
+                Confira os dados e faça um pagamento de teste. O QR é estático e
+                não confirma se a chave está ativa.
+              </p>
+            </CollapsibleContent>
+          </Collapsible>
+        </Card>
+
         {/* Descrição das Atividades */}
-        <Card className="p-4 shadow-sm">
-          <h2 className="font-semibold flex items-center gap-2 mb-3 text-slate-800">
-            <AlignLeft className="w-4 h-4 text-primary" /> Descrição das
-            Atividades
-          </h2>
-          <Textarea
-            placeholder="Descreva brevemente o que será realizado..."
-            className="min-h-[100px]"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
+        <Card className="p-0 shadow-sm">
+          <Collapsible open={descriptionOpen} onOpenChange={setDescriptionOpen}>
+            <CollapsibleTrigger asChild>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-3 rounded-lg p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              >
+                <span className="flex items-center gap-2 font-semibold text-slate-800">
+                  <AlignLeft className="h-4 w-4 text-primary" /> Descrição das
+                  Atividades
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${descriptionOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="border-t p-4 pt-3">
+              <Textarea
+                placeholder="Descreva brevemente o que será realizado..."
+                className="min-h-[100px]"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </CollapsibleContent>
+          </Collapsible>
         </Card>
 
         <ColorPicker color={themeColor} onColorChange={setThemeColor} />
@@ -711,18 +941,34 @@ export function BudgetBuilder({ email, userId }: { email: string; userId: string
 
         {/* Botão de Ação */}
         <div className="pt-4 mt-3 mb-8">
-          {saveError && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{saveError}</p>}
+          {saveError && (
+            <p
+              role="alert"
+              className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+            >
+              {saveError}
+            </p>
+          )}
           <Button
             className="w-full h-12 text-lg shadow-lg"
             disabled={
-              isSaving || !clientName.trim() || !clientPhone.trim() || services.length === 0
+              isSaving ||
+              !clientName.trim() ||
+              !clientPhone.trim() ||
+              services.length === 0
             }
             onClick={handleGenerateBudget}
           >
-            {isSaving ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <FileText className="mr-2 h-5 w-5" />}
+            {isSaving ? (
+              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+            ) : (
+              <FileText className="mr-2 h-5 w-5" />
+            )}
             {isSaving ? "Salvando orçamento…" : "Gerar Orçamento"}
           </Button>
-          <p className="mt-2 text-center text-xs text-slate-500">Ao gerar, o orçamento será salvo no seu histórico.</p>
+          <p className="mt-2 text-center text-xs text-slate-500">
+            Ao gerar, o orçamento será salvo no seu histórico.
+          </p>
         </div>
       </div>
     </main>

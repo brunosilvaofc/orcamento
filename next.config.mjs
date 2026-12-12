@@ -25,6 +25,7 @@ const nextConfig = {
       ...[
         "/",
         "/historico/:path*",
+        "/conta/:path*",
         "/api/:path*",
         "/auth/:path*",
         "/login",

@@ -6,6 +6,13 @@ export interface Client {
   document?: string // CPF ou CNPJ
 }
 
+export interface PixPayment {
+  keyType: "cpf" | "cnpj" | "email" | "phone" | "random"
+  key: string
+  merchantName: string
+  merchantCity: string
+}
+
 export interface BudgetService {
   id: string
   name: string
@@ -40,6 +47,7 @@ export interface Budget {
   companyName?: string
   companyCNPJ?: string
   description?: string
+  pixPayment?: PixPayment
 }
 
 export function formatCurrency(value: number): string {

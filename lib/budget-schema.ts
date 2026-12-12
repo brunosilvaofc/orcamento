@@ -19,6 +19,25 @@ const requiredText = (max: number) => text(max).refine((value) => value.trim().l
 const money = z.number().finite().nonnegative().max(1_000_000_000);
 const quantity = z.number().finite().positive().max(1_000_000);
 
+export const pixPaymentSchema = z.object({
+  keyType: z.enum(["cpf", "cnpj", "email", "phone", "random"]),
+  key: requiredText(77),
+  merchantName: requiredText(25),
+  merchantCity: requiredText(15),
+}).strict().superRefine((pix, context) => {
+  const sanitizedLabel = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9 .,'&()\-/]/g, " ").replace(/\s+/g, " ").trim();
+  if (!sanitizedLabel(pix.merchantName)) context.addIssue({ code: z.ZodIssueCode.custom, path: ["merchantName"], message: "Informe um nome de recebedor válido." });
+  if (!sanitizedLabel(pix.merchantCity)) context.addIssue({ code: z.ZodIssueCode.custom, path: ["merchantCity"], message: "Informe uma cidade válida." });
+  const digits = pix.key.replace(/\D/g, "");
+  const valid = pix.keyType === "cpf" ? digits.length === 11
+    : pix.keyType === "cnpj" ? digits.length === 14
+    : pix.keyType === "email" ? z.string().email().safeParse(pix.key).success
+    : pix.keyType === "phone" ? [10, 11, 12, 13].includes(digits.length)
+    : /^[0-9a-f]{8}-?[0-9a-f]{4}-?[1-8][0-9a-f]{3}-?[89ab][0-9a-f]{3}-?[0-9a-f]{12}$/i.test(pix.key);
+  if (!valid) context.addIssue({ code: z.ZodIssueCode.custom, path: ["key"], message: "Confira o formato da chave Pix." });
+});
+
 // Keep the original floating-point values: these are also used by the PDF.
 function closeEnough(actual: number, expected: number) {
   return Math.abs(actual - expected) <= Math.max(0.000001, Math.abs(expected) * Number.EPSILON * 16);
@@ -73,6 +92,7 @@ export const budgetSchema = z.object({
   companyName: text(200).optional(),
   companyCNPJ: text(30).optional(),
   description: text(10000).optional(),
+  pixPayment: pixPaymentSchema.optional(),
 }).strict().superRefine((budget, context) => {
   const servicesTotal = budget.services.reduce((total, service) => total + service.total, 0);
   const materialsTotal = budget.materials.reduce((total, material) => total + material.total, 0);

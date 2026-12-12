@@ -11,6 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const error = params.error === "link" ? "Este link é inválido ou expirou. Entre na sua conta ou solicite um novo link de recuperação." : undefined;
   return <>
     {params.success === "password" && <p role="status" className="bg-emerald-50 p-3 text-center text-sm text-emerald-800">Senha atualizada. Entre com sua nova senha.</p>}
+    {params.success === "account-deleted" && <p role="status" className="bg-emerald-50 p-3 text-center text-sm text-emerald-800">A exclusão da conta foi concluída.</p>}
     <AuthForm mode="login" configured={isSupabaseConfigured()} next={next} initialError={error} />
   </>;
 }

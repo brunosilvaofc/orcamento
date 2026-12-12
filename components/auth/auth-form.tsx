@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { emailSchema, resetPasswordSchema, signupSchema } from "@/lib/auth/validation";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { PRIVACY_NOTICE_VERSION } from "@/lib/privacy";
 
 export type AuthMode = "login" | "signup" | "forgot" | "reset";
 
@@ -20,11 +21,12 @@ const content = {
   reset: { title: "Escolha uma nova senha", description: "Use uma senha longa e diferente das suas outras contas.", submit: "Salvar nova senha" },
 };
 
-export function AuthForm({ mode, configured, next = "/", initialError }: {
+export function AuthForm({ mode, configured, next = "/", initialError, privacyNoticeReady = true }: {
   mode: AuthMode;
   configured: boolean;
   next?: string;
   initialError?: string;
+  privacyNoticeReady?: boolean;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,6 +36,7 @@ export function AuthForm({ mode, configured, next = "/", initialError }: {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
   const copy = content[mode];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -43,8 +46,9 @@ export function AuthForm({ mode, configured, next = "/", initialError }: {
     setMessage("");
 
     if (mode === "signup") {
-      const result = signupSchema.safeParse({ name, email, password, confirmation });
+      const result = signupSchema.safeParse({ name, email, password, confirmation, privacyAcknowledged });
       if (!result.success) { setError(result.error.issues[0].message); return; }
+      if (!privacyNoticeReady) { setError("O aviso de privacidade ainda não foi configurado pelo responsável pelo serviço."); return; }
     } else if (mode === "reset") {
       const result = resetPasswordSchema.safeParse({ password, confirmation });
       if (!result.success) { setError(result.error.issues[0].message); return; }
@@ -74,7 +78,7 @@ export function AuthForm({ mode, configured, next = "/", initialError }: {
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: name.trim() }, emailRedirectTo: `${siteOrigin}/auth/callback` },
+          options: { data: { full_name: name.trim(), privacy_notice_accepted: "true", privacy_notice_version: PRIVACY_NOTICE_VERSION }, emailRedirectTo: `${siteOrigin}/auth/callback` },
         });
         if (authError) {
           setError("Não foi possível concluir o cadastro. Confira os dados ou tente novamente mais tarde.");
@@ -162,12 +166,19 @@ export function AuthForm({ mode, configured, next = "/", initialError }: {
                   <Input id="auth-password" name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 1 : 12} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} aria-describedby={mode !== "login" ? "password-help" : undefined} className="h-11 border-slate-300" />
                   {mode !== "login" && <p id="password-help" className="text-xs text-slate-500">Pelo menos 12 caracteres. Uma frase longa é uma boa opção.</p>}
                 </div>}
+                {mode === "signup" && <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  {!privacyNoticeReady && <p role="alert" className="text-xs leading-5 text-amber-800">O responsável precisa preencher os dados de contato no aviso antes de habilitar novos cadastros.</p>}
+                  <label htmlFor="privacy-acknowledged" className="flex cursor-pointer items-start gap-2 text-sm leading-5 text-slate-700">
+                    <input id="privacy-acknowledged" type="checkbox" checked={privacyAcknowledged} onChange={(event) => setPrivacyAcknowledged(event.target.checked)} disabled={busy || !privacyNoticeReady} className="mt-1 h-4 w-4 accent-amber-500" />
+                    <span>Li e estou ciente do <Link href="/privacidade" target="_blank" className="font-semibold underline underline-offset-2">Aviso de Privacidade</Link>.</span>
+                  </label>
+                </div>}
                 {(mode === "signup" || mode === "reset") && <div className="space-y-2">
                   <Label htmlFor="auth-confirmation">Confirme a senha</Label>
                   <Input id="auth-confirmation" name="confirmation" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={busy} className="h-11 border-slate-300" />
                 </div>}
                 {mode === "login" && <div className="text-right"><Link href="/recuperar-senha" className="text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-slate-900">Esqueci minha senha</Link></div>}
-                <Button type="submit" disabled={busy} className="h-11 w-full font-semibold text-slate-900">{busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{busy ? "Aguarde..." : copy.submit}</Button>
+                <Button type="submit" disabled={busy || (mode === "signup" && !privacyNoticeReady)} className="h-11 w-full font-semibold text-slate-900">{busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{busy ? "Aguarde..." : copy.submit}</Button>
               </>}
             </form>
           )}
@@ -178,6 +189,7 @@ export function AuthForm({ mode, configured, next = "/", initialError }: {
           {mode === "reset" && <p className="mt-4 text-center text-sm"><Link href="/recuperar-senha" className="text-slate-600 underline underline-offset-4">Solicitar outro link de recuperação</Link></p>}
         </section>
         <p className="mt-5 flex items-center justify-center gap-2 text-xs text-slate-500"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />Seus orçamentos ficam vinculados à sua conta.</p>
+        <p className="mt-3 text-center text-xs text-slate-500"><Link href="/privacidade" className="underline underline-offset-4">Aviso de Privacidade</Link></p>
       </div>
     </main>
   );

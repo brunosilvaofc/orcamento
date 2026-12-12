@@ -65,3 +65,10 @@ export async function getBudget(client: SupabaseClient, userId: string, id: stri
   if (!snapshot.success) throw new BudgetRepositoryError(422, "Este orçamento contém dados inválidos e não pode ser aberto.");
   return { id: data.id as string, ...snapshot.data };
 }
+
+export async function deleteBudget(client: SupabaseClient, userId: string, id: string) {
+  const { data, error } = await client.from("budgets").delete()
+    .eq("user_id", userId).eq("id", id).select("id").maybeSingle();
+  if (error) throw new BudgetRepositoryError(503, "Não foi possível excluir o orçamento. Tente novamente.");
+  if (!data) throw new BudgetRepositoryError(404, "Orçamento não encontrado.");
+}
